@@ -116,7 +116,42 @@
           <section id="audit" class="panel">
             <div class="panel-head">
               <h2>操作记录</h2>
-              <span>关键动作留痕</span>
+              <span>关键动作留痕 · 完整快照</span>
+            </div>
+            <div class="audit-filter" id="auditFilter">
+              <div class="filter-row">
+                <label>
+                  操作人
+                  <select id="filterOperator">
+                    <option value="">全部</option>
+                  </select>
+                </label>
+                <label>
+                  操作类型
+                  <select id="filterAction">
+                    <option value="">全部</option>
+                    <option value="seed">初始化</option>
+                    <option value="create">创建</option>
+                    <option value="update">修改</option>
+                    <option value="settle">结算</option>
+                    <option value="pay">收款</option>
+                    <option value="cancel">取消</option>
+                    <option value="refund">退款</option>
+                  </select>
+                </label>
+                <label>
+                  开始日期
+                  <input type="date" id="filterStart" />
+                </label>
+                <label>
+                  结束日期
+                  <input type="date" id="filterEnd" />
+                </label>
+              </div>
+              <div class="filter-actions">
+                <button id="applyFilterBtn" class="ghost">查询</button>
+                <button id="resetFilterBtn" class="ghost">重置</button>
+              </div>
             </div>
             <div id="auditList" class="list"></div>
           </section>

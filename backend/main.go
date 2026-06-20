@@ -28,51 +28,56 @@ const (
 )
 
 type Order struct {
-	ID             string      `json:"id"`
-	OrderNo        string      `json:"orderNo"`
-	CustomerName   string      `json:"customerName"`
-	Origin         string      `json:"origin"`
-	Destination    string      `json:"destination"`
-	VehicleType    string      `json:"vehicleType"`
-	DistanceKM     float64     `json:"distanceKm"`
-	WeightKG       float64     `json:"weightKg"`
-	Urgent         bool        `json:"urgent"`
-	Remark         string      `json:"remark"`
-	BaseFee        int         `json:"baseFee"`
-	DistanceFee    int         `json:"distanceFee"`
-	WeightFee      int         `json:"weightFee"`
-	UrgentFee      int         `json:"urgentFee"`
-	TotalFee       int         `json:"totalFee"`
-	Status         OrderStatus `json:"status"`
-	SettlementID   string      `json:"settlementId,omitempty"`
-	CreatedAt      time.Time   `json:"createdAt"`
-	SettledAt       *time.Time  `json:"settledAt,omitempty"`
-	PaidAt          *time.Time  `json:"paidAt,omitempty"`
-	CancelledAt     *time.Time  `json:"cancelledAt,omitempty"`
-	PaymentMethod   string      `json:"paymentMethod,omitempty"`
+	ID               string      `json:"id"`
+	OrderNo          string      `json:"orderNo"`
+	CustomerName     string      `json:"customerName"`
+	Origin           string      `json:"origin"`
+	Destination      string      `json:"destination"`
+	VehicleType      string      `json:"vehicleType"`
+	DistanceKM       float64     `json:"distanceKm"`
+	WeightKG         float64     `json:"weightKg"`
+	Urgent           bool        `json:"urgent"`
+	Remark           string      `json:"remark"`
+	BaseFee          int         `json:"baseFee"`
+	DistanceFee      int         `json:"distanceFee"`
+	WeightFee        int         `json:"weightFee"`
+	UrgentFee        int         `json:"urgentFee"`
+	TotalFee         int         `json:"totalFee"`
+	Status           OrderStatus `json:"status"`
+	SettlementID     string      `json:"settlementId,omitempty"`
+	CreatedAt        time.Time   `json:"createdAt"`
+	SettledAt        *time.Time  `json:"settledAt,omitempty"`
+	PaidAt           *time.Time  `json:"paidAt,omitempty"`
+	CancelledAt      *time.Time  `json:"cancelledAt,omitempty"`
+	PaymentMethod    string      `json:"paymentMethod,omitempty"`
 	SettlementRemark string      `json:"settlementRemark,omitempty"`
 }
 
 type Settlement struct {
-	ID            string    `json:"id"`
-	SettlementNo  string    `json:"settlementNo"`
-	OrderID       string    `json:"orderId"`
-	OrderNo       string    `json:"orderNo"`
-	CustomerName  string    `json:"customerName"`
-	ReceivableFee int       `json:"receivableFee"`
-	Status        string    `json:"status"`
-	CreatedAt     time.Time `json:"createdAt"`
+	ID            string     `json:"id"`
+	SettlementNo  string     `json:"settlementNo"`
+	OrderID       string     `json:"orderId"`
+	OrderNo       string     `json:"orderNo"`
+	CustomerName  string     `json:"customerName"`
+	ReceivableFee int        `json:"receivableFee"`
+	Status        string     `json:"status"`
+	CreatedAt     time.Time  `json:"createdAt"`
 	PaidAt        *time.Time `json:"paidAt,omitempty"`
-	PaymentMethod string    `json:"paymentMethod,omitempty"`
-	Remark        string    `json:"remark,omitempty"`
+	PaymentMethod string     `json:"paymentMethod,omitempty"`
+	Remark        string     `json:"remark,omitempty"`
 }
 
 type AuditLog struct {
-	ID        string    `json:"id"`
-	OrderID   string    `json:"orderId"`
-	Action    string    `json:"action"`
-	Message   string    `json:"message"`
-	CreatedAt time.Time `json:"createdAt"`
+	ID             string                 `json:"id"`
+	OrderID        string                 `json:"orderId"`
+	Action         string                 `json:"action"`
+	Message        string                 `json:"message"`
+	CreatedAt      time.Time              `json:"createdAt"`
+	OperatorRole   string                 `json:"operatorRole,omitempty"`
+	OperatorName   string                 `json:"operatorName,omitempty"`
+	BeforeSnapshot map[string]interface{} `json:"beforeSnapshot,omitempty"`
+	AfterSnapshot  map[string]interface{} `json:"afterSnapshot,omitempty"`
+	ChangedFields  []string               `json:"changedFields,omitempty"`
 }
 
 type StoreData struct {
@@ -81,10 +86,99 @@ type StoreData struct {
 	AuditLogs   []AuditLog   `json:"auditLogs"`
 }
 
+type Operator struct {
+	Role string
+	Name string
+}
+
+var defaultOperator = Operator{
+	Role: "admin",
+	Name: "系统管理员",
+}
+
 type App struct {
 	mu       sync.Mutex
 	dataFile string
 	data     StoreData
+}
+
+func orderToSnapshot(order *Order) map[string]interface{} {
+	if order == nil {
+		return nil
+	}
+	return map[string]interface{}{
+		"orderNo":          order.OrderNo,
+		"customerName":     order.CustomerName,
+		"origin":           order.Origin,
+		"destination":      order.Destination,
+		"vehicleType":      order.VehicleType,
+		"distanceKm":       order.DistanceKM,
+		"weightKg":         order.WeightKG,
+		"urgent":           order.Urgent,
+		"baseFee":          order.BaseFee,
+		"distanceFee":      order.DistanceFee,
+		"weightFee":        order.WeightFee,
+		"urgentFee":        order.UrgentFee,
+		"totalFee":         order.TotalFee,
+		"status":           string(order.Status),
+		"settlementId":     order.SettlementID,
+		"paymentMethod":    order.PaymentMethod,
+		"remark":           order.Remark,
+		"settlementRemark": order.SettlementRemark,
+		"createdAt":        order.CreatedAt.Format(time.RFC3339),
+	}
+}
+
+func settlementToSnapshot(s *Settlement) map[string]interface{} {
+	if s == nil {
+		return nil
+	}
+	return map[string]interface{}{
+		"settlementNo":  s.SettlementNo,
+		"orderNo":       s.OrderNo,
+		"customerName":  s.CustomerName,
+		"receivableFee": s.ReceivableFee,
+		"status":        s.Status,
+		"paymentMethod": s.PaymentMethod,
+		"remark":        s.Remark,
+		"createdAt":     s.CreatedAt.Format(time.RFC3339),
+	}
+}
+
+func deepCopyMap(m map[string]interface{}) map[string]interface{} {
+	if m == nil {
+		return nil
+	}
+	b, _ := json.Marshal(m)
+	var out map[string]interface{}
+	_ = json.Unmarshal(b, &out)
+	return out
+}
+
+func detectChangedFields(before, after map[string]interface{}) []string {
+	keys := make(map[string]bool)
+	for k := range before {
+		keys[k] = true
+	}
+	for k := range after {
+		keys[k] = true
+	}
+	var changed []string
+	for k := range keys {
+		bv, bok := before[k]
+		av, aok := after[k]
+		if !bok || !aok {
+			changed = append(changed, k)
+			continue
+		}
+		bs, _ := json.Marshal(bv)
+		as, _ := json.Marshal(av)
+		if string(bs) != string(as) {
+			changed = append(changed, k)
+		}
+	}
+	sort.Strings(changed)
+	return changed
 }
 
 type createOrderRequest struct {
@@ -104,6 +198,23 @@ type settleRequest struct {
 
 type payRequest struct {
 	PaymentMethod string `json:"paymentMethod"`
+}
+
+type updateOrderRequest struct {
+	CustomerName string  `json:"customerName"`
+	Origin       string  `json:"origin"`
+	Destination  string  `json:"destination"`
+	VehicleType  string  `json:"vehicleType"`
+	DistanceKM   float64 `json:"distanceKm"`
+	WeightKG     float64 `json:"weightKg"`
+	Urgent       bool    `json:"urgent"`
+	Remark       string  `json:"remark"`
+}
+
+type refundRequest struct {
+	RefundMethod string `json:"refundMethod"`
+	RefundAmount int    `json:"refundAmount"`
+	Remark       string `json:"remark"`
 }
 
 func main() {
@@ -155,12 +266,18 @@ func (a *App) load() error {
 		}
 		for i := range a.data.Orders {
 			a.data.Orders[i].ID = newID("ord")
+			afterSnap := orderToSnapshot(&a.data.Orders[i])
 			a.data.AuditLogs = append(a.data.AuditLogs, AuditLog{
-				ID:        newID("log"),
-				OrderID:   a.data.Orders[i].ID,
-				Action:    "seed",
-				Message:   "初始化演示订单",
-				CreatedAt: a.data.Orders[i].CreatedAt,
+				ID:             newID("log"),
+				OrderID:        a.data.Orders[i].ID,
+				Action:         "seed",
+				Message:        "初始化演示订单",
+				CreatedAt:      a.data.Orders[i].CreatedAt,
+				OperatorRole:   defaultOperator.Role,
+				OperatorName:   defaultOperator.Name,
+				BeforeSnapshot: nil,
+				AfterSnapshot:  afterSnap,
+				ChangedFields:  detectChangedFields(nil, afterSnap),
 			})
 		}
 		return a.saveLocked()
@@ -252,8 +369,9 @@ func (a *App) handleOrders(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		a.mu.Lock()
+		afterSnap := orderToSnapshot(&order)
 		a.data.Orders = append(a.data.Orders, order)
-		a.appendAuditLocked(order.ID, "create", "创建订单并完成自动计费")
+		a.appendAuditLocked(order.ID, "create", "创建订单并完成自动计费", nil, afterSnap)
 		err = a.saveLocked()
 		a.mu.Unlock()
 		if err != nil {
@@ -273,7 +391,7 @@ func (a *App) handleOrderAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, action := parts[0], parts[1]
-	if r.Method != http.MethodPost {
+	if r.Method != http.MethodPost && r.Method != http.MethodPut {
 		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
@@ -289,6 +407,20 @@ func (a *App) handleOrderAction(w http.ResponseWriter, r *http.Request) {
 		a.payOrder(w, id, req.PaymentMethod)
 	case "cancel":
 		a.cancelOrder(w, id)
+	case "update":
+		var req updateOrderRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			writeError(w, http.StatusBadRequest, "请求体不是有效 JSON")
+			return
+		}
+		a.updateOrder(w, id, req)
+	case "refund":
+		var req refundRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			writeError(w, http.StatusBadRequest, "请求体不是有效 JSON")
+			return
+		}
+		a.refundOrder(w, id, req)
 	default:
 		writeError(w, http.StatusNotFound, "not found")
 	}
@@ -308,6 +440,7 @@ func (a *App) settleOrder(w http.ResponseWriter, orderID, remark string) {
 		writeError(w, http.StatusConflict, "只有待结算订单可以生成结算单")
 		return
 	}
+	beforeSnap := orderToSnapshot(order)
 	now := time.Now()
 	settlement := Settlement{
 		ID:            newID("set"),
@@ -325,7 +458,11 @@ func (a *App) settleOrder(w http.ResponseWriter, orderID, remark string) {
 	order.SettledAt = &now
 	order.SettlementRemark = settlement.Remark
 	a.data.Settlements = append(a.data.Settlements, settlement)
-	a.appendAuditLocked(order.ID, "settle", "生成结算单 "+settlement.SettlementNo)
+	afterSnap := orderToSnapshot(order)
+	for k, v := range settlementToSnapshot(&settlement) {
+		afterSnap["settlement_"+k] = v
+	}
+	a.appendAuditLocked(order.ID, "settle", "生成结算单 "+settlement.SettlementNo, beforeSnap, afterSnap)
 
 	if err := a.saveLocked(); err != nil {
 		writeError(w, http.StatusInternalServerError, "保存结算单失败")
@@ -354,20 +491,37 @@ func (a *App) payOrder(w http.ResponseWriter, orderID, paymentMethod string) {
 		return
 	}
 
+	beforeSnap := orderToSnapshot(order)
+	for i := range a.data.Settlements {
+		if a.data.Settlements[i].ID == order.SettlementID {
+			for k, v := range settlementToSnapshot(&a.data.Settlements[i]) {
+				beforeSnap["settlement_"+k] = v
+			}
+			break
+		}
+	}
 	now := time.Now()
 	order.Status = StatusPaid
 	order.PaidAt = &now
 	order.PaymentMethod = paymentMethod
 
+	var paidSettlement *Settlement
 	for i := range a.data.Settlements {
 		if a.data.Settlements[i].ID == order.SettlementID {
 			a.data.Settlements[i].Status = "paid"
 			a.data.Settlements[i].PaidAt = &now
 			a.data.Settlements[i].PaymentMethod = paymentMethod
+			paidSettlement = &a.data.Settlements[i]
 			break
 		}
 	}
-	a.appendAuditLocked(order.ID, "pay", "确认收款："+paymentMethod)
+	afterSnap := orderToSnapshot(order)
+	if paidSettlement != nil {
+		for k, v := range settlementToSnapshot(paidSettlement) {
+			afterSnap["settlement_"+k] = v
+		}
+	}
+	a.appendAuditLocked(order.ID, "pay", "确认收款："+paymentMethod, beforeSnap, afterSnap)
 
 	if err := a.saveLocked(); err != nil {
 		writeError(w, http.StatusInternalServerError, "保存收款状态失败")
@@ -394,13 +548,132 @@ func (a *App) cancelOrder(w http.ResponseWriter, orderID string) {
 		writeError(w, http.StatusConflict, "订单已取消")
 		return
 	}
+	beforeSnap := orderToSnapshot(order)
 	now := time.Now()
 	order.Status = StatusCancelled
 	order.CancelledAt = &now
-	a.appendAuditLocked(order.ID, "cancel", "取消订单")
+	afterSnap := orderToSnapshot(order)
+	a.appendAuditLocked(order.ID, "cancel", "取消订单", beforeSnap, afterSnap)
 
 	if err := a.saveLocked(); err != nil {
 		writeError(w, http.StatusInternalServerError, "保存取消状态失败")
+		return
+	}
+	writeJSON(w, http.StatusOK, order)
+}
+
+func (a *App) updateOrder(w http.ResponseWriter, orderID string, req updateOrderRequest) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	idx := a.findOrderIndex(orderID)
+	if idx < 0 {
+		writeError(w, http.StatusNotFound, "订单不存在")
+		return
+	}
+	order := &a.data.Orders[idx]
+	if order.Status != StatusDraft {
+		writeError(w, http.StatusConflict, "只有待结算订单可以修改")
+		return
+	}
+	req.CustomerName = strings.TrimSpace(req.CustomerName)
+	req.Origin = strings.TrimSpace(req.Origin)
+	req.Destination = strings.TrimSpace(req.Destination)
+	req.VehicleType = strings.TrimSpace(req.VehicleType)
+	if req.CustomerName == "" || req.Origin == "" || req.Destination == "" {
+		writeError(w, http.StatusBadRequest, "客户、起点和终点都不能为空")
+		return
+	}
+	if req.VehicleType == "" {
+		req.VehicleType = "van"
+	}
+	if req.DistanceKM <= 0 {
+		writeError(w, http.StatusBadRequest, "配送公里数必须大于 0")
+		return
+	}
+	if req.WeightKG <= 0 {
+		writeError(w, http.StatusBadRequest, "货物重量必须大于 0")
+		return
+	}
+	beforeSnap := orderToSnapshot(order)
+	order.CustomerName = req.CustomerName
+	order.Origin = req.Origin
+	order.Destination = req.Destination
+	order.VehicleType = req.VehicleType
+	order.DistanceKM = req.DistanceKM
+	order.WeightKG = req.WeightKG
+	order.Urgent = req.Urgent
+	order.Remark = strings.TrimSpace(req.Remark)
+	applyPricing(order)
+	afterSnap := orderToSnapshot(order)
+	a.appendAuditLocked(order.ID, "update", "修改订单信息并重算费用", beforeSnap, afterSnap)
+
+	if err := a.saveLocked(); err != nil {
+		writeError(w, http.StatusInternalServerError, "保存修改失败")
+		return
+	}
+	writeJSON(w, http.StatusOK, order)
+}
+
+func (a *App) refundOrder(w http.ResponseWriter, orderID string, req refundRequest) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	idx := a.findOrderIndex(orderID)
+	if idx < 0 {
+		writeError(w, http.StatusNotFound, "订单不存在")
+		return
+	}
+	order := &a.data.Orders[idx]
+	if order.Status != StatusPaid {
+		writeError(w, http.StatusConflict, "只有已收款订单可以退款")
+		return
+	}
+	req.RefundMethod = strings.TrimSpace(req.RefundMethod)
+	if req.RefundMethod == "" {
+		writeError(w, http.StatusBadRequest, "请选择退款方式")
+		return
+	}
+	if req.RefundAmount <= 0 || req.RefundAmount > order.TotalFee {
+		writeError(w, http.StatusBadRequest, "退款金额必须大于0且不超过订单总额")
+		return
+	}
+	beforeSnap := orderToSnapshot(order)
+	for i := range a.data.Settlements {
+		if a.data.Settlements[i].ID == order.SettlementID {
+			for k, v := range settlementToSnapshot(&a.data.Settlements[i]) {
+				beforeSnap["settlement_"+k] = v
+			}
+			break
+		}
+	}
+	now := time.Now()
+	order.Status = StatusCancelled
+	order.CancelledAt = &now
+	order.SettlementRemark = strings.TrimSpace(req.Remark)
+	var refundedSettlement *Settlement
+	for i := range a.data.Settlements {
+		if a.data.Settlements[i].ID == order.SettlementID {
+			a.data.Settlements[i].Status = "refunded"
+			a.data.Settlements[i].Remark = "退款:" + req.RefundMethod + " 金额:" + strconv.Itoa(req.RefundAmount) + " " + strings.TrimSpace(req.Remark)
+			refundedSettlement = &a.data.Settlements[i]
+			break
+		}
+	}
+	afterSnap := orderToSnapshot(order)
+	if refundedSettlement != nil {
+		for k, v := range settlementToSnapshot(refundedSettlement) {
+			afterSnap["settlement_"+k] = v
+		}
+	}
+	afterSnap["refundAmount"] = req.RefundAmount
+	afterSnap["refundMethod"] = req.RefundMethod
+	a.appendAuditLocked(order.ID, "refund",
+		fmt.Sprintf("退款完成：方式=%s，金额=%d分", req.RefundMethod, req.RefundAmount),
+		beforeSnap, afterSnap)
+
+	if err := a.saveLocked(); err != nil {
+		writeError(w, http.StatusInternalServerError, "保存退款状态失败")
 		return
 	}
 	writeJSON(w, http.StatusOK, order)
@@ -425,13 +698,61 @@ func (a *App) handleAuditLogs(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
+	q := r.URL.Query()
+	filterOperator := strings.TrimSpace(q.Get("operator"))
+	filterAction := strings.TrimSpace(q.Get("action"))
+	filterOrderID := strings.TrimSpace(q.Get("orderId"))
+	startStr := strings.TrimSpace(q.Get("start"))
+	endStr := strings.TrimSpace(q.Get("end"))
+
+	var startTime, endTime time.Time
+	var hasStart, hasEnd bool
+	if startStr != "" {
+		if t, err := time.Parse(time.RFC3339, startStr); err == nil {
+			startTime = t
+			hasStart = true
+		} else if t, err := time.Parse("2006-01-02", startStr); err == nil {
+			startTime = t
+			hasStart = true
+		}
+	}
+	if endStr != "" {
+		if t, err := time.Parse(time.RFC3339, endStr); err == nil {
+			endTime = t
+			hasEnd = true
+		} else if t, err := time.Parse("2006-01-02", endStr); err == nil {
+			endTime = t.Add(24*time.Hour - time.Nanosecond)
+			hasEnd = true
+		}
+	}
+
 	a.mu.Lock()
-	logs := append([]AuditLog(nil), a.data.AuditLogs...)
+	allLogs := append([]AuditLog(nil), a.data.AuditLogs...)
 	a.mu.Unlock()
-	sort.Slice(logs, func(i, j int) bool {
-		return logs[i].CreatedAt.After(logs[j].CreatedAt)
+
+	var filtered []AuditLog
+	for _, log := range allLogs {
+		if filterOperator != "" && log.OperatorName != filterOperator && log.OperatorRole != filterOperator {
+			continue
+		}
+		if filterAction != "" && log.Action != filterAction {
+			continue
+		}
+		if filterOrderID != "" && log.OrderID != filterOrderID {
+			continue
+		}
+		if hasStart && log.CreatedAt.Before(startTime) {
+			continue
+		}
+		if hasEnd && log.CreatedAt.After(endTime) {
+			continue
+		}
+		filtered = append(filtered, log)
+	}
+	sort.Slice(filtered, func(i, j int) bool {
+		return filtered[i].CreatedAt.After(filtered[j].CreatedAt)
 	})
-	writeJSON(w, http.StatusOK, logs)
+	writeJSON(w, http.StatusOK, filtered)
 }
 
 func buildOrder(req createOrderRequest) (Order, error) {
@@ -499,14 +820,26 @@ func (a *App) findOrderIndex(id string) int {
 	return -1
 }
 
-func (a *App) appendAuditLocked(orderID, action, message string) {
-	a.data.AuditLogs = append(a.data.AuditLogs, AuditLog{
-		ID:        newID("log"),
-		OrderID:   orderID,
-		Action:    action,
-		Message:   message,
-		CreatedAt: time.Now(),
-	})
+func (a *App) appendAuditLocked(orderID, action, message string, before, after map[string]interface{}) {
+	log := AuditLog{
+		ID:           newID("log"),
+		OrderID:      orderID,
+		Action:       action,
+		Message:      message,
+		CreatedAt:    time.Now(),
+		OperatorRole: defaultOperator.Role,
+		OperatorName: defaultOperator.Name,
+	}
+	if before != nil {
+		log.BeforeSnapshot = deepCopyMap(before)
+	}
+	if after != nil {
+		log.AfterSnapshot = deepCopyMap(after)
+	}
+	if before != nil || after != nil {
+		log.ChangedFields = detectChangedFields(before, after)
+	}
+	a.data.AuditLogs = append(a.data.AuditLogs, log)
 }
 
 func (a *App) saveLocked() error {
